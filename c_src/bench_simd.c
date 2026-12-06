@@ -5,6 +5,8 @@
  * bench_simd.c: Verification suite and microbenchmark for C99 SIMD fast-path.
  */
 
+#define _POSIX_C_SOURCE 200809L
+
 #include "venturi_simd.h"
 #include <stdio.h>
 #include <stdlib.h>
