@@ -20,11 +20,11 @@ bench: simd
 	$(FACTOR) -roots=. -run=venturi benchmark
 
 python-test: simd
-	$(PYTHON) python/test_venturi.py
+	VENTURI_FACTOR="$(FACTOR)" $(PYTHON) python/test_venturi.py
 
 verify:
 	./scripts/verify.sh
 
 clean:
 	$(MAKE) -C c_src clean
-	rm -rf test_output/ stream_output/ /tmp/venturi_test_env
+	rm -rf test_output/ stream_output/
