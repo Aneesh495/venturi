@@ -6,9 +6,9 @@ See LICENSE for copyright and license details.
 """
 
 import os
-import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from venturi_sdk import SyntheticMediaGenerator, IsobmffValidator, MpegTsValidator
 
 
@@ -74,11 +74,11 @@ def run_isobmff_validator_tests():
 
 def run_end_to_end_transmux_verification():
     print("\nRunning End-to-End Transmuxing Verification with Factor Engine...")
-    test_dir = "/tmp/venturi_test_env"
-    if os.path.exists(test_dir):
-        shutil.rmtree(test_dir)
-    os.makedirs(test_dir, exist_ok=True)
+    with TemporaryDirectory(prefix="venturi-test-") as test_dir:
+        verify_transmux_in(test_dir)
 
+
+def verify_transmux_in(test_dir):
     input_ts = os.path.join(test_dir, "stream.ts")
     output_dir = os.path.join(test_dir, "packaged")
 
@@ -89,7 +89,7 @@ def run_end_to_end_transmux_verification():
     print(f"  * Wrote {len(ts_bytes)} bytes to {input_ts}")
 
     # Invoke Factor packager CLI
-    factor_bin = "/Applications/factor/factor"
+    factor_bin = os.environ.get("VENTURI_FACTOR", "/Applications/factor/factor")
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
     cmd = [
