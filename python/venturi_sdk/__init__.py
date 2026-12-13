@@ -8,7 +8,7 @@ from .client import VenturiStreamClient
 from .validator import IsobmffValidator, MpegTsValidator
 from .media_generator import SyntheticMediaGenerator
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __all__ = [
     "VenturiStreamClient",
     "IsobmffValidator",
