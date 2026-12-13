@@ -81,7 +81,8 @@ class VenturiStreamClient:
             elif line.startswith("#EXT-X-MAP:URI=\""):
                 init_uri = line.split("\"")[1]
             elif line.startswith("#EXTINF:"):
-                dur_str = line.split(":")[1].rstrip(",")
+                # EXTINF is duration, followed by an optional title.
+                dur_str = line[len("#EXTINF:"):].split(",", 1)[0]
                 uri = lines[i + 1] if i + 1 < len(lines) else ""
                 segments.append({"duration": float(dur_str), "uri": uri})
 
