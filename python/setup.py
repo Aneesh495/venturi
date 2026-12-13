@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="venturi-sdk",
-    version="1.0.0",
+    version="1.0.1",
     description="Python Client SDK and Bitstream Validation Harness for Venturi Streaming Engine",
     author="Aneesh Krishna",
     license="MIT",
