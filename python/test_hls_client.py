@@ -26,3 +26,11 @@ class HlsClientTest(unittest.TestCase):
         ])
         self.assertEqual(result["media_sequence"], 18)
         self.assertTrue(result["concluded"])
+
+    def test_missing_media_sequence_starts_at_zero(self):
+        playlist = b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nfirst.ts\n"
+        client = VenturiStreamClient("http://example.invalid")
+        with patch.object(client, "_http_get", return_value=(200, {}, playlist)):
+            result = client.fetch_hls_media()
+        self.assertEqual(result["media_sequence"], 0)
+        self.assertEqual(result["segments"], [{"duration": 4.0, "uri": "first.ts"}])

@@ -70,7 +70,7 @@ class VenturiStreamClient:
         segments = []
         init_uri = None
         target_duration = 0
-        media_sequence = 1
+        media_sequence = 0
         is_vod = "#EXT-X-PLAYLIST-TYPE:VOD" in text
 
         for i, line in enumerate(lines):
