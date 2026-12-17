@@ -34,3 +34,18 @@ class HlsClientTest(unittest.TestCase):
             result = client.fetch_hls_media()
         self.assertEqual(result["media_sequence"], 0)
         self.assertEqual(result["segments"], [{"duration": 4.0, "uri": "first.ts"}])
+
+    def test_live_playlist_does_not_take_flags_from_titles_or_comments(self):
+        playlist = (b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n"
+                    b"# note: #EXT-X-PLAYLIST-TYPE:VOD\n"
+                    b"#EXTINF:4,An example of #EXT-X-ENDLIST\nfirst.ts\n")
+        client = VenturiStreamClient("http://example.invalid")
+        with patch.object(client, "_http_get", return_value=(200, {}, playlist)):
+            result = client.fetch_hls_media()
+        self.assertFalse(result["is_vod"])
+        self.assertFalse(result["concluded"])
+        vod = playlist + b"#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-ENDLIST\n"
+        with patch.object(client, "_http_get", return_value=(200, {}, vod)):
+            result = client.fetch_hls_media()
+        self.assertTrue(result["is_vod"])
+        self.assertTrue(result["concluded"])
