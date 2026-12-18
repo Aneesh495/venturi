@@ -49,3 +49,17 @@ class HlsClientTest(unittest.TestCase):
             result = client.fetch_hls_media()
         self.assertTrue(result["is_vod"])
         self.assertTrue(result["concluded"])
+
+    def test_master_reports_exact_version_tag_only(self):
+        client = VenturiStreamClient("http://example.invalid")
+        master = b"#EXTM3U\n# comment mentions #EXT-X-VERSION:7\n"
+        variant = b"#EXT-X-STREAM-INF:BANDWIDTH=800000\nlow/playlist.m3u8\n"
+        for tag, expected in ((b"", None), (b"#EXT-X-VERSION:4\n", 4),
+                              (b"#EXT-X-VERSION:7\n", 7), (b"#EXT-X-VERSION:12\n", 12)):
+            with self.subTest(tag=tag):
+                with patch.object(client, "_http_get", return_value=(200, {}, master + tag + variant)):
+                    result = client.fetch_hls_master()
+                self.assertEqual(result["version"], expected)
+                self.assertEqual(result["variants"], [
+                    {"info": "BANDWIDTH=800000", "uri": "low/playlist.m3u8"},
+                ])

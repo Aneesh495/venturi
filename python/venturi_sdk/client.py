@@ -39,6 +39,15 @@ class VenturiStreamClient:
         text = body.decode("utf-8")
         lines = [line.strip() for line in text.split("\n") if line.strip()]
 
+        version = None
+        version_prefix = "#EXT-X-VERSION:"
+        for line in lines:
+            if line.startswith(version_prefix):
+                value = line[len(version_prefix):]
+                if 1 <= len(value) <= 20 and value.isascii() and value.isdecimal():
+                    version = int(value) or None
+                break
+
         variants = []
         i = 0
         while i < len(lines):
@@ -54,7 +63,7 @@ class VenturiStreamClient:
         return {
             "status": status,
             "raw_text": text,
-            "version": 7 if "#EXT-X-VERSION:7" in text else None,
+            "version": version,
             "variants": variants
         }
 
