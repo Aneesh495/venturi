@@ -10,6 +10,25 @@ import xml.etree.ElementTree as ET
 from typing import Dict, List, Any, Optional, Tuple
 
 
+def _hls_uri_entries(lines: List[str], marker: str):
+    """Pair an HLS declaration with a URI line rather than a comment or tag."""
+    pending = None
+    for line in lines:
+        if line.startswith(marker):
+            if pending is not None:
+                yield pending, ""
+            pending = line[len(marker):]
+        elif line == "#EXT-X-ENDLIST":
+            if pending is not None:
+                yield pending, ""
+            pending = None
+        elif pending is not None and not line.startswith("#"):
+            yield pending, line
+            pending = None
+    if pending is not None:
+        yield pending, ""
+
+
 class VenturiStreamClient:
     """Client for probing, fetching, and validating Venturi HTTP/1.1 media streams."""
 
@@ -48,17 +67,10 @@ class VenturiStreamClient:
                     version = int(value) or None
                 break
 
-        variants = []
-        i = 0
-        while i < len(lines):
-            line = lines[i]
-            if line.startswith("#EXT-X-STREAM-INF:"):
-                inf = line[len("#EXT-X-STREAM-INF:"):]
-                uri = lines[i + 1] if i + 1 < len(lines) else ""
-                variants.append({"info": inf, "uri": uri})
-                i += 2
-            else:
-                i += 1
+        variants = [
+            {"info": info, "uri": uri}
+            for info, uri in _hls_uri_entries(lines, "#EXT-X-STREAM-INF:")
+        ]
 
         return {
             "status": status,
@@ -76,24 +88,22 @@ class VenturiStreamClient:
         text = body.decode("utf-8")
         lines = [line.strip() for line in text.split("\n") if line.strip()]
 
-        segments = []
+        segments = [
+            {"duration": float(info.split(",", 1)[0]), "uri": uri}
+            for info, uri in _hls_uri_entries(lines, "#EXTINF:")
+        ]
         init_uri = None
         target_duration = 0
         media_sequence = 0
         is_vod = "#EXT-X-PLAYLIST-TYPE:VOD" in lines
 
-        for i, line in enumerate(lines):
+        for line in lines:
             if line.startswith("#EXT-X-TARGETDURATION:"):
                 target_duration = int(line.split(":")[1])
             elif line.startswith("#EXT-X-MEDIA-SEQUENCE:"):
                 media_sequence = int(line.split(":")[1])
             elif line.startswith("#EXT-X-MAP:URI=\""):
                 init_uri = line.split("\"")[1]
-            elif line.startswith("#EXTINF:"):
-                # EXTINF is duration, followed by an optional title.
-                dur_str = line[len("#EXTINF:"):].split(",", 1)[0]
-                uri = lines[i + 1] if i + 1 < len(lines) else ""
-                segments.append({"duration": float(dur_str), "uri": uri})
 
         return {
             "status": status,

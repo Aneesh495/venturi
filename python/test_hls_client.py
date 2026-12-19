@@ -63,3 +63,37 @@ class HlsClientTest(unittest.TestCase):
                 self.assertEqual(result["variants"], [
                     {"info": "BANDWIDTH=800000", "uri": "low/playlist.m3u8"},
                 ])
+
+    def test_media_uri_can_follow_comments_and_a_byte_range(self):
+        playlist = (b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n"
+                    b"# label from origin\n#EXT-X-BYTERANGE:50@0\nshared.m4s\n"
+                    b"#EXTINF:4,\n#EXT-X-BYTERANGE:50@50\nshared.m4s\n")
+        client = VenturiStreamClient("http://example.invalid")
+        with patch.object(client, "_http_get", return_value=(200, {}, playlist)):
+            result = client.fetch_hls_media()
+        self.assertEqual(result["segments"], [
+            {"duration": 4.0, "uri": "shared.m4s"},
+            {"duration": 4.0, "uri": "shared.m4s"},
+        ])
+
+    def test_master_ignores_comment_before_variant_uri(self):
+        playlist = (b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\n"
+                    b"# independent rendition note\nlow/playlist.m3u8\n"
+                    b"#EXT-X-STREAM-INF:BANDWIDTH=1600000\nhigh/playlist.m3u8\n")
+        client = VenturiStreamClient("http://example.invalid")
+        with patch.object(client, "_http_get", return_value=(200, {}, playlist)):
+            result = client.fetch_hls_master()
+        self.assertEqual([variant["uri"] for variant in result["variants"]],
+                         ["low/playlist.m3u8", "high/playlist.m3u8"])
+
+    def test_truncated_segment_never_uses_another_segment_or_endlist_as_uri(self):
+        playlist = (b"#EXTM3U\n#EXTINF:4,missing\n#EXTINF:3,valid\n"
+                    b"good.m4s\n#EXTINF:2,missing\n#EXT-X-ENDLIST\n")
+        client = VenturiStreamClient("http://example.invalid")
+        with patch.object(client, "_http_get", return_value=(200, {}, playlist)):
+            result = client.fetch_hls_media()
+        self.assertEqual(result["segments"], [
+            {"duration": 4.0, "uri": ""},
+            {"duration": 3.0, "uri": "good.m4s"},
+            {"duration": 2.0, "uri": ""},
+        ])
