@@ -27,6 +27,15 @@ class HlsClientTest(unittest.TestCase):
         self.assertEqual(result["media_sequence"], 18)
         self.assertTrue(result["concluded"])
 
+    def test_initialization_map_uri_can_follow_other_attributes(self):
+        playlist = (b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n"
+                    b'#EXT-X-MAP:BYTERANGE="680@0",URI="init,main.mp4"\n'
+                    b"#EXTINF:4,\nfirst.m4s\n")
+        client = VenturiStreamClient("http://example.invalid")
+        with patch.object(client, "_http_get", return_value=(200, {}, playlist)):
+            result = client.fetch_hls_media()
+        self.assertEqual(result["init_uri"], "init,main.mp4")
+
     def test_missing_media_sequence_starts_at_zero(self):
         playlist = b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nfirst.ts\n"
         client = VenturiStreamClient("http://example.invalid")

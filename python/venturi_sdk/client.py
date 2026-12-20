@@ -4,10 +4,14 @@ Copyright (C) 2026 Aneesh Krishna.
 See LICENSE for copyright and license details.
 """
 
+import re
 import urllib.request
 import urllib.error
 import xml.etree.ElementTree as ET
 from typing import Dict, List, Any, Optional, Tuple
+
+
+_HLS_ATTRIBUTE = re.compile(r'(?:^|,)([A-Z0-9-]+)=("[^"]*"|[^,]*)')
 
 
 def _hls_uri_entries(lines: List[str], marker: str):
@@ -102,8 +106,12 @@ class VenturiStreamClient:
                 target_duration = int(line.split(":")[1])
             elif line.startswith("#EXT-X-MEDIA-SEQUENCE:"):
                 media_sequence = int(line.split(":")[1])
-            elif line.startswith("#EXT-X-MAP:URI=\""):
-                init_uri = line.split("\"")[1]
+            elif line.startswith("#EXT-X-MAP:"):
+                attributes = line[len("#EXT-X-MAP:"):]
+                for name, value in _HLS_ATTRIBUTE.findall(attributes):
+                    if name == "URI" and value.startswith('"') and value.endswith('"'):
+                        init_uri = value[1:-1]
+                        break
 
         return {
             "status": status,
