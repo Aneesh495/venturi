@@ -98,7 +98,7 @@ class IsobmffValidator:
 
     @classmethod
     def validate_media_segment(cls, data: bytes, expected_track_id: Optional[int] = None) -> Dict[str, Any]:
-        """Validates that a byte array conforms to a CMAF Media Fragment Segment (.m4s)."""
+        """Validate a CMAF media fragment and optionally match its first track ID."""
         boxes = cls.parse_boxes(data)
         if len(boxes) < 2:
             raise AssertionError(f"Media fragment must contain at least 2 root boxes, found {len(boxes)}")
@@ -132,6 +132,12 @@ class IsobmffValidator:
         tfhd = traf.find_child("tfhd")
         if not tfhd:
             raise AssertionError("traf must contain a tfhd box")
+        if expected_track_id is not None:
+            if len(tfhd.payload) < 8:
+                raise AssertionError("tfhd must contain a track ID")
+            track_id, = struct.unpack_from(">I", tfhd.payload, 4)
+            if track_id != expected_track_id:
+                raise AssertionError(f"Expected track ID {expected_track_id}, found {track_id}")
 
         tfdt = traf.find_child("tfdt")
         decode_time = 0
