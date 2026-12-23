@@ -5,6 +5,7 @@ See LICENSE for copyright and license details.
 """
 
 import re
+import math
 import urllib.request
 import urllib.error
 import xml.etree.ElementTree as ET
@@ -92,10 +93,12 @@ class VenturiStreamClient:
         text = body.decode("utf-8")
         lines = [line.strip() for line in text.split("\n") if line.strip()]
 
-        segments = [
-            {"duration": float(info.split(",", 1)[0]), "uri": uri}
-            for info, uri in _hls_uri_entries(lines, "#EXTINF:")
-        ]
+        segments = []
+        for info, uri in _hls_uri_entries(lines, "#EXTINF:"):
+            duration = float(info.split(",", 1)[0])
+            if not math.isfinite(duration) or duration < 0:
+                raise ValueError("Invalid HLS segment duration: expected finite, nonnegative seconds")
+            segments.append({"duration": duration, "uri": uri})
         init_uri = None
         target_duration = 0
         media_sequence = 0
