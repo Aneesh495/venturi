@@ -106,3 +106,12 @@ class HlsClientTest(unittest.TestCase):
             {"duration": 3.0, "uri": "good.m4s"},
             {"duration": 2.0, "uri": ""},
         ])
+
+    def test_duration_must_be_finite_and_nonnegative(self):
+        client = VenturiStreamClient("http://example.invalid")
+        for duration in ("nan", "inf", "-inf", "-0.1", "1e999"):
+            with self.subTest(duration=duration):
+                body = f"#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:{duration},\npart.m4s\n".encode()
+                with patch.object(client, "_http_get", return_value=(200, {}, body)):
+                    with self.assertRaisesRegex(ValueError, "segment duration"):
+                        client.fetch_hls_media()
