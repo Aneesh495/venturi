@@ -39,11 +39,15 @@ class IsobmffValidator:
 
         boxes = []
         pos = offset
-        while pos + 8 <= end_offset:
+        while pos < end_offset:
+            if end_offset - pos < 8:
+                raise ValueError(f"Truncated box header at offset {pos}")
             box_size, = struct.unpack_from(">I", data, pos)
             fourcc = data[pos + 4:pos + 8].decode("latin-1", errors="replace")
 
             if box_size == 1:
+                if end_offset - pos < 16:
+                    raise ValueError(f"Truncated extended box header at offset {pos}")
                 # 64-bit extended box size
                 box_size, = struct.unpack_from(">Q", data, pos + 8)
                 header_size = 16
