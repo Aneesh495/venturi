@@ -27,3 +27,18 @@ class FragmentTrackIdTest(unittest.TestCase):
     def test_valid_fragment_of_another_track_does_not_pass(self):
         with self.assertRaisesRegex(AssertionError, "Expected track ID 9, found 7"):
             IsobmffValidator.validate_media_segment(fragment(7), expected_track_id=9)
+
+
+class BoxBoundsTest(unittest.TestCase):
+    def test_truncated_headers_rejected_at_every_container_depth(self):
+        for suffix in (b"x", b"1234567", struct.pack(">I4s", 1, b"free"),
+                       struct.pack(">I4s", 1, b"free") + bytes(7)):
+            for data in (box(b"free", b"ok") + suffix, box(b"moov", suffix)):
+                with self.subTest(data=data), self.assertRaisesRegex(ValueError, "Truncated"):
+                    IsobmffValidator.parse_boxes(data)
+
+    def test_complete_extended_and_to_end_boxes(self):
+        extended = struct.pack(">I4sQ", 1, b"free", 18) + b"ok"
+        tail = struct.pack(">I4s", 0, b"mdat") + b"abc"
+        self.assertEqual([b.payload for b in IsobmffValidator.parse_boxes(extended + tail)],
+                         [b"ok", b"abc"])
