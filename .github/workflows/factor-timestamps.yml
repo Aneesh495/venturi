@@ -1,0 +1,25 @@
+name: Native Factor timestamp arithmetic
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  factor-timestamps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Factor 0.102
+        shell: bash
+        run: |
+          curl --fail --location --silent --show-error --max-time 120 'https://github.com/factor/factor/releases/download/0.102/factor-linux-x86-64-0.102.tar.gz' -o "$RUNNER_TEMP/factor.tar.gz"
+          echo "567239b0b5fe4222d26bb871ad4c6b6f00f7dc885e149191d4fef7197e280551  $RUNNER_TEMP/factor.tar.gz" | sha256sum -c -
+          tar -xz -f "$RUNNER_TEMP/factor.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/factor/factor" -version
+      - name: Run native synthetic timestamp controls
+        run: |
+          "$RUNNER_TEMP/factor/factor" -no-user-init -roots="$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/tests/timestamp-controls.factor"
