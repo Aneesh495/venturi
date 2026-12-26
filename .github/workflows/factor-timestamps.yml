@@ -22,4 +22,6 @@ jobs:
           "$RUNNER_TEMP/factor/factor" -version
       - name: Run native synthetic timestamp controls
         run: |
-          "$RUNNER_TEMP/factor/factor" -no-user-init -roots="$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/tests/timestamp-controls.factor"
+          ln -s "$GITHUB_WORKSPACE/venturi" "$RUNNER_TEMP/factor/work/venturi"
+          cd "$RUNNER_TEMP/factor"
+          ./factor -no-user-init "$GITHUB_WORKSPACE/tests/timestamp-controls.factor"
