@@ -35,9 +35,9 @@ TUPLE: media-timeline
 ! Checks if the delta between current and previous raw PTS exceeds discontinuity limit.
 :: discontinuity? ( timeline raw-pts -- ? )
     timeline initial-pts>> [
-        raw-pts timeline last-raw-pts>> - abs :> delta
-        delta timeline discon-threshold>> >
-        delta PTS_HALF_MODULUS - abs timeline discon-threshold>> > and
+        ! Measure the shortest distance on the circular timestamp domain.
+        raw-pts timeline last-raw-pts>> - abs PTS_MODULUS mod :> delta
+        delta PTS_MODULUS delta - min timeline discon-threshold>> >
     ] [ f ] if ;
 
 ! Feeds a raw sample timestamp into the timeline, returning continuous 64-bit decode time.
