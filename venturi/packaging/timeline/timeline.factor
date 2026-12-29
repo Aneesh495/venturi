@@ -78,3 +78,32 @@ TUPLE: media-timeline
         s duration>> src-timescale dst-timescale rescale-time :> new-dur
         s track-id>> new-pts new-dts new-dur s size>> s flags>> s data>> <media-sample>
     ] { } map-as ;
+
+! A bounded pure duration partition in abstract integer timebases. This
+! does not infer a timeline origin or change rescale-samples semantics.
+CONSTANT: MAX_DURATION_PARTITION 65536
+
+:: validate-duration-partition ( durations src-timescale dst-timescale -- )
+    src-timescale integer? dst-timescale integer? and
+        [ "timescales must be integers" throw ] unless
+    src-timescale 0 > dst-timescale 0 > and
+        [ "timescales must be positive" throw ] unless
+    durations length MAX_DURATION_PARTITION <=
+        [ "duration partition exceeds maximum length" throw ] unless
+    durations [ dup integer? [ 0 >= ] [ drop f ] if ] all?
+        [ "durations must be nonnegative integers" throw ] unless ;
+
+! Preserve the truncated scaled total by taking differences between
+! successive exact cumulative endpoints, rather than truncating each
+! interval in isolation. Every resulting duration is nonnegative.
+:: rescale-duration-partition ( durations src-timescale dst-timescale -- scaled )
+    durations src-timescale dst-timescale validate-duration-partition
+    0 :> prefix!
+    0 :> previous!
+    durations [
+        :> duration
+        prefix duration + prefix!
+        prefix src-timescale dst-timescale rescale-time :> endpoint
+        endpoint previous -
+        endpoint previous!
+    ] { } map-as ;

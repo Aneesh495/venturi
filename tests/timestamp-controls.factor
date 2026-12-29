@@ -62,7 +62,13 @@ IN: venturi.timestamp-controls
     [ { 1 } 0 2 rescale-duration-partition drop f ] [ drop t ] recover
         "zero source scale rejected" expect
     [ { 1 } 3 -2 rescale-duration-partition drop f ] [ drop t ] recover
-        "negative destination scale rejected" expect ;
+        "negative destination scale rejected" expect
+    [ { 1.5 } 3 2 rescale-duration-partition drop f ] [ drop t ] recover
+        "fractional duration rejected" expect
+    [ { 1 } 3.5 2 rescale-duration-partition drop f ] [ drop t ] recover
+        "fractional scale rejected" expect
+    [ 65537 0 <array> 3 2 rescale-duration-partition drop f ] [ drop t ] recover
+        "oversized partition rejected" expect ;
 
 run-controls
 run-partition-controls
