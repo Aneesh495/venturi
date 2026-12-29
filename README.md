@@ -229,6 +229,15 @@ arithmetic; invalid durations or scales are rejected. This is a pure
 arithmetic API for an explicitly contiguous abstract partition. It does
 not assume real samples are contiguous or change `rescale-samples`.
 
+For a partition beginning at a known integer origin, use
+`rescale-duration-partition-from`. Splitting an input into adjacent
+partitions and passing the correct source origin to the second preserves
+every output interval; coalescing adjacent intervals preserves their
+combined output. `duration-endpoint-preimage` returns a half-open source
+integer interval `[lower, upper)` for one destination endpoint, including
+empty intervals when a destination tick is skipped. These operations
+are exact and use no floating-point conversions.
+
 ## Command Line Interface
 
 Venturi provides an integrated CLI router accessible via `factor -roots=. -run=venturi`:
