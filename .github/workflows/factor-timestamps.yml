@@ -25,3 +25,15 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/venturi" "$RUNNER_TEMP/factor/work/venturi"
           cd "$RUNNER_TEMP/factor"
           ./factor -no-user-init "$GITHUB_WORKSPACE/tests/timestamp-controls.factor"
+      - name: Verify detached native duration preview archive
+        shell: bash
+        run: |
+          rm "$RUNNER_TEMP/factor/work/venturi"
+          python3 tests/verify-duration-preview-detached.py \
+            --factor "$RUNNER_TEMP/factor/factor" \
+            --output "$RUNNER_TEMP/venturi-duration-source.tar"
+      - name: Preserve detached verified duration source
+        uses: actions/upload-artifact@v4
+        with:
+          name: venturi-duration-source
+          path: ${{ runner.temp }}/venturi-duration-source.tar
