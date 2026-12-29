@@ -66,7 +66,9 @@ def expected_receipt(src, dst, origin, durations):
 
 
 def check_cli(binary, extracted, work):
-    base = [str(binary), "-no-user-init", f"-roots={extracted}"]
+    # Factor 0.102 skips custom -roots when user-init is disabled.
+    # The caller mounts only the isolated archive under the standard work root.
+    base = [str(binary), "-no-user-init"]
     expected_controls = (
         "1280 exact literal partition controls",
         "5120 offset, split and merge partition controls",
@@ -76,8 +78,13 @@ def check_cli(binary, extracted, work):
     )
     controls = subprocess.run(
         base + [str(extracted / "tests/timestamp-controls.factor")],
-        cwd=work, text=True, capture_output=True, check=True, timeout=60,
+        cwd=work, text=True, capture_output=True, timeout=60,
     )
+    if controls.returncode:
+        raise RuntimeError(
+            f"Detached controls exited {controls.returncode}: "
+            f"{controls.stdout!r} {controls.stderr!r}"
+        )
     for label in expected_controls:
         if label not in controls.stdout:
             raise RuntimeError(f"Missing native detached control: {label}")
@@ -95,8 +102,13 @@ def check_cli(binary, extracted, work):
         args = [str(v) for v in (src, dst, origin, *durations)]
         result = subprocess.run(
             base + [f"-run={VOCAB}", *args],
-            cwd=work, text=True, capture_output=True, check=True, timeout=30,
+            cwd=work, text=True, capture_output=True, timeout=30,
         )
+        if result.returncode:
+            raise RuntimeError(
+                f"Detached invocation exited {result.returncode}: "
+                f"{result.stdout!r} {result.stderr!r}"
+            )
         expected = expected_receipt(src, dst, origin, durations)
         if result.stdout != expected:
             raise RuntimeError(
@@ -128,7 +140,8 @@ def main():
     repo = pathlib.Path(__file__).resolve().parent.parent
     binary = args.factor.resolve()
     output = args.output.resolve()
-    if (binary.parent / "work/venturi").exists():
+    link = binary.parent / "work/venturi"
+    if link.exists() or link.is_symlink():
         raise RuntimeError("Factor still has a checkout-linked Venturi vocabulary")
     first = archive_from_head(repo)
     if first != archive_from_head(repo):
@@ -142,7 +155,14 @@ def main():
         work = staging / "run"
         work.mkdir()
         unpack_and_verify(repo, first, extracted)
-        check_cli(binary, extracted, work)
+        detached_vocab = extracted / "venturi"
+        link.symlink_to(detached_vocab, target_is_directory=True)
+        try:
+            if link.resolve(strict=True) != detached_vocab.resolve(strict=True):
+                raise RuntimeError("Factor work root did not resolve to detached source")
+            check_cli(binary, extracted, work)
+        finally:
+            link.unlink()
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(first)
     print(f"Verified {len(FILES)} exact source blobs; archive "
