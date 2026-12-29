@@ -5,7 +5,7 @@
 ! Resolves 33-bit broadcast PCR/PTS rollover (26.5h wrap), smooths jitter,
 ! and guarantees monotonic baseMediaDecodeTime progression for CMAF tfdt boxes.
 
-USING: accessors arrays kernel locals math math.functions math.order
+USING: accessors arrays continuations kernel locals math math.functions math.order
 sequences venturi.common.types venturi.common.utils ;
 IN: venturi.packaging.timeline
 
@@ -121,3 +121,58 @@ CONSTANT: MAX_DURATION_PARTITION 65536
     endpoint 0 >= [ "endpoint must be nonnegative" throw ] unless
     endpoint src-timescale * dst-timescale 1 - + dst-timescale /i
     endpoint 1 + src-timescale * dst-timescale 1 - + dst-timescale /i ;
+
+! Source-bound, pure arithmetic receipt. Slots cannot be reassigned; input
+! and result arrays are copied to avoid sharing the caller's input storage.
+! A receipt is a calculation claim, not authenticated external provenance.
+TUPLE: duration-receipt
+    { source-origin integer read-only }
+    { source-timescale integer read-only }
+    { target-timescale integer read-only }
+    { source-durations array read-only }
+    { target-durations array read-only }
+    { target-origin integer read-only }
+    { source-end integer read-only }
+    { target-end integer read-only } ;
+
+:: make-duration-receipt ( durations origin src-timescale dst-timescale -- receipt )
+    durations origin src-timescale dst-timescale rescale-duration-partition-from :> scaled
+    origin src-timescale dst-timescale rescale-time :> start
+    origin src-timescale dst-timescale
+    durations >array clone scaled >array clone
+    start origin durations sum + start scaled sum + duration-receipt boa ;
+
+! Exact characterization of a floor result, using only integer inequalities.
+:: endpoint-inequality? ( source target src-timescale dst-timescale -- ? )
+    source dst-timescale * :> numerator
+    target src-timescale * :> lower
+    lower numerator <= numerator lower src-timescale + < and ;
+
+! Verify independently of the partition-producing routine. A shared total
+! is insufficient: every cumulative endpoint must satisfy the floor bounds.
+:: check-duration-receipt ( receipt -- ? )
+    receipt source-durations>> :> source
+    receipt target-durations>> :> target
+    receipt source-timescale>> :> src
+    receipt target-timescale>> :> dst
+    source src dst validate-duration-partition
+    target src dst validate-duration-partition
+    source length target length =
+        [ "partition receipt lengths differ" throw ] unless
+    receipt source-origin>> :> s!
+    receipt target-origin>> :> d!
+    s 0 >= d 0 >= and
+        [ "receipt origins must be nonnegative" throw ] unless
+    s d src dst endpoint-inequality? :> valid!
+    source target [
+        :> ( a b )
+        s a + s!
+        d b + d!
+        valid s d src dst endpoint-inequality? and valid!
+    ] 2each
+    valid s receipt source-end>> = and d receipt target-end>> = and ;
+
+:: replay-duration-receipt ( receipt -- ? )
+    receipt duration-receipt? [
+        [ receipt check-duration-receipt ] [ drop f ] recover
+    ] [ f ] if ;

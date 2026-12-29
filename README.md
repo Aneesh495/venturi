@@ -238,6 +238,14 @@ integer interval `[lower, upper)` for one destination endpoint, including
 empty intervals when a destination tick is skipped. These operations
 are exact and use no floating-point conversions.
 
+Use `make-duration-receipt` to retain a source partition, timebases and
+both sets of integer endpoints. `replay-duration-receipt` verifies each
+cumulative result independently by exact floor inequalities, not by
+reusing the partition algorithm or merely comparing totals. A same-total
+interior change, inconsistent origin, or missing interval is rejected.
+The receipt is inspectable arithmetic evidence, not a signed certificate
+or a statement about actual media or an external event.
+
 ## Command Line Interface
 
 Venturi provides an integrated CLI router accessible via `factor -roots=. -run=venturi`:

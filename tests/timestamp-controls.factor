@@ -120,6 +120,53 @@ IN: venturi.timestamp-controls
     [ -1 3 2 duration-endpoint-preimage 2drop f ] [ drop t ] recover
         "negative endpoint rejected" expect ;
 
+:: tamper-target ( receipt scaled -- altered )
+    receipt source-origin>> receipt source-timescale>> receipt target-timescale>>
+    receipt source-durations>> scaled receipt target-origin>>
+    receipt source-end>> receipt target-end>> duration-receipt boa ;
+
+:: run-receipt-controls ( -- )
+    { 1 1 1 } 0 3 2 make-duration-receipt :> small
+    small replay-duration-receipt "canonical receipt independently replays" expect
+    small target-durations>> { 0 1 1 } = "receipt retains exact partition" expect
+    small { 1 0 1 } tamper-target replay-duration-receipt not
+        "same-total altered interior endpoint rejected" expect
+    small { 0 2 0 } tamper-target replay-duration-receipt not
+        "second same-total altered interior endpoint rejected" expect
+    small { 0 1 } tamper-target replay-duration-receipt not
+        "shortened receipt rejected" expect
+    small { 0 1 -1 } tamper-target replay-duration-receipt not
+        "negative target duration rejected" expect
+    small source-origin>> small source-timescale>> small target-timescale>>
+    small source-durations>> small target-durations>> small target-origin>>
+    small source-end>> small target-end>> 1 + duration-receipt boa
+    replay-duration-receipt not "tampered terminal endpoint rejected" expect
+    small source-origin>> small source-timescale>> small target-timescale>>
+    small source-durations>> small target-durations>> 1
+    small source-end>> small target-end>> duration-receipt boa
+    replay-duration-receipt not "tampered target origin rejected" expect
+    f replay-duration-receipt not "nonreceipt rejected" expect
+    5 <iota> [ 1 + :> src
+        4 <iota> [ 1 + :> dst
+            4 <iota> [ :> a
+                4 <iota> [ :> b
+                    4 <iota> [ :> c
+                        a b c 3array :> ds
+                        ds 7 src dst make-duration-receipt :> receipt
+                        receipt replay-duration-receipt
+                        [ "receipt replay failed" throw ] unless
+                        receipt target-durations>> ds 7 src dst literal-partition-from =
+                        [ "receipt differs from literal endpoints" throw ] unless
+                    ] each
+                ] each
+            ] each
+        ] each
+    ] each
+    "1280 independent receipt replays" print
+    { 9007199254740993 0 1 } 9007199254740993 1001 30000 make-duration-receipt
+    replay-duration-receipt "bignum receipt replays exactly" expect ;
+
 run-controls
 run-partition-controls
 run-interval-controls
+run-receipt-controls
