@@ -93,13 +93,15 @@ CONSTANT: MAX_DURATION_PARTITION 65536
     durations [ dup integer? [ 0 >= ] [ drop f ] if ] all?
         [ "durations must be nonnegative integers" throw ] unless ;
 
-! Preserve the truncated scaled total by taking differences between
-! successive exact cumulative endpoints, rather than truncating each
-! interval in isolation. Every resulting duration is nonnegative.
-:: rescale-duration-partition ( durations src-timescale dst-timescale -- scaled )
+! Preserve the truncated scaled total relative to an explicit source
+! origin. This also makes adjacent independently rescaled partitions
+! compose: their shared endpoint is rounded once, in absolute ticks.
+:: rescale-duration-partition-from ( durations origin src-timescale dst-timescale -- scaled )
     durations src-timescale dst-timescale validate-duration-partition
-    0 :> prefix!
-    0 :> previous!
+    origin integer? [ "partition origin must be an integer" throw ] unless
+    origin 0 >= [ "partition origin must be nonnegative" throw ] unless
+    origin :> prefix!
+    origin src-timescale dst-timescale rescale-time :> previous!
     durations [
         :> duration
         prefix duration + prefix!
@@ -107,3 +109,15 @@ CONSTANT: MAX_DURATION_PARTITION 65536
         endpoint previous -
         endpoint previous!
     ] { } map-as ;
+
+:: rescale-duration-partition ( durations src-timescale dst-timescale -- scaled )
+    durations 0 src-timescale dst-timescale rescale-duration-partition-from ;
+
+! Half-open inverse integer range for floor(source * dst / src) = endpoint.
+! An empty range (lower = upper) denotes a skipped destination tick.
+:: duration-endpoint-preimage ( endpoint src-timescale dst-timescale -- lower upper )
+    { } src-timescale dst-timescale validate-duration-partition
+    endpoint integer? [ "endpoint must be an integer" throw ] unless
+    endpoint 0 >= [ "endpoint must be nonnegative" throw ] unless
+    endpoint src-timescale * dst-timescale 1 - + dst-timescale /i
+    endpoint 1 + src-timescale * dst-timescale 1 - + dst-timescale /i ;
