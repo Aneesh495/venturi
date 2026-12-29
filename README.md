@@ -246,6 +246,19 @@ interior change, inconsistent origin, or missing interval is rejected.
 The receipt is inspectable arithmetic evidence, not a signed certificate
 or a statement about actual media or an external event.
 
+Run the standalone offline preview with Factor 0.102 from a checkout:
+
+```sh
+factor -roots=. -run=venturi.packaging.duration-preview 3 2 0 1 1 1
+```
+
+Arguments are source scale, target scale, nonnegative source origin, then
+one to 65,536 nonnegative integer durations. The output includes exact
+source and target endpoints, both partitions and an independently replayed
+receipt status. Invalid input raises an error before printing any receipt.
+This vocabulary loads only the pure timestamp modules, without actual
+media files, playback, streaming services or the C host bridge.
+
 ## Command Line Interface
 
 Venturi provides an integrated CLI router accessible via `factor -roots=. -run=venturi`:

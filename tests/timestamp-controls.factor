@@ -1,5 +1,5 @@
-USING: accessors arrays continuations io kernel locals math math.functions
-sequences venturi.common.types venturi.packaging.timeline
+USING: accessors arrays command-line continuations io io.streams.string kernel locals math math.functions
+namespaces sequences venturi.common.types venturi.packaging.timeline
 venturi.packaging.duration-preview ;
 IN: venturi.timestamp-controls
 
@@ -174,6 +174,10 @@ IN: venturi.timestamp-controls
     { "3" "2" "1" "1" "1" "1" } duration-preview-text
     "venturi.duration-partition.v1 source-scale=3 target-scale=2 source-origin=1 target-origin=0 source=[1,1,1] target=[1,1,0] source-end=4 target-end=2 verified=true" =
         "preview preserves explicit starting origin" expect
+    { "3" "2" "0" "1" "1" "1" } command-line
+    [ [ duration-preview-main ] with-string-writer ] with-variable
+    "venturi.duration-partition.v1 source-scale=3 target-scale=2 source-origin=0 target-origin=0 source=[1,1,1] target=[0,1,1] source-end=3 target-end=2 verified=true\n" =
+        "actual preview main prints the exact canonical receipt" expect
     [ { "3" "2" "0" "x" } duration-preview-text drop f ] [ drop t ] recover
         "preview rejects malformed integer" expect
     [ { "3" "2" "0" } duration-preview-text drop f ] [ drop t ] recover
