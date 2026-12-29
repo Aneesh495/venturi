@@ -1,5 +1,6 @@
 USING: accessors arrays continuations io kernel locals math math.functions
-sequences venturi.common.types venturi.packaging.timeline ;
+sequences venturi.common.types venturi.packaging.timeline
+venturi.packaging.duration-preview ;
 IN: venturi.timestamp-controls
 
 :: expect ( condition label -- )
@@ -166,7 +167,24 @@ IN: venturi.timestamp-controls
     { 9007199254740993 0 1 } 9007199254740993 1001 30000 make-duration-receipt
     replay-duration-receipt "bignum receipt replays exactly" expect ;
 
+:: run-preview-controls ( -- )
+    { "3" "2" "0" "1" "1" "1" } duration-preview-text
+    "venturi.duration-partition.v1 source-scale=3 target-scale=2 source-origin=0 target-origin=0 source=[1,1,1] target=[0,1,1] source-end=3 target-end=2 verified=true" =
+        "preview emits verified canonical receipt" expect
+    { "3" "2" "1" "1" "1" "1" } duration-preview-text
+    "venturi.duration-partition.v1 source-scale=3 target-scale=2 source-origin=1 target-origin=0 source=[1,1,1] target=[1,1,0] source-end=4 target-end=2 verified=true" =
+        "preview preserves explicit starting origin" expect
+    [ { "3" "2" "0" "x" } duration-preview-text drop f ] [ drop t ] recover
+        "preview rejects malformed integer" expect
+    [ { "3" "2" "0" } duration-preview-text drop f ] [ drop t ] recover
+        "preview rejects empty input" expect
+    [ { "3" "2" "0" "-1" } duration-preview-text drop f ] [ drop t ] recover
+        "preview rejects negative duration" expect
+    [ { "3" "2" "0" "1.5" } duration-preview-text drop f ] [ drop t ] recover
+        "preview rejects fractional input" expect ;
+
 run-controls
 run-partition-controls
 run-interval-controls
 run-receipt-controls
+run-preview-controls
