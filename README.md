@@ -215,6 +215,20 @@ Or execute the unified verification pass running all C99, Factor, and Python che
 
 ---
 
+## Exact synthetic duration partitions
+
+The native Factor vocabulary `venturi.packaging.timeline` exposes
+`rescale-duration-partition` for a finite sequence of nonnegative integer
+durations and positive integer source/destination timebases. It computes
+each output as the difference of two truncated *cumulative* endpoints.
+For example, `{ 1 1 1 } 3 2 rescale-duration-partition` returns
+`{ 0 1 1 }`, whose total is exactly `floor(3 * 2 / 3)`. Independently
+truncating three durations would instead lose both destination ticks.
+The API accepts a maximum of 65,536 entries and preserves exact integer
+arithmetic; invalid durations or scales are rejected. This is a pure
+arithmetic API for an explicitly contiguous abstract partition. It does
+not assume real samples are contiguous or change `rescale-samples`.
+
 ## Command Line Interface
 
 Venturi provides an integrated CLI router accessible via `factor -roots=. -run=venturi`:
