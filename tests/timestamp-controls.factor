@@ -70,5 +70,56 @@ IN: venturi.timestamp-controls
     [ 65537 0 <array> 3 2 rescale-duration-partition drop f ] [ drop t ] recover
         "oversized partition rejected" expect ;
 
+! Independent absolute endpoint oracle: no incremental carry arithmetic.
+:: literal-partition-from ( durations origin src dst -- scaled )
+    durations length <iota> [
+        :> i
+        durations i 1 + head sum origin + dst * src / floor >integer
+        durations i head sum origin + dst * src / floor >integer -
+    ] { } map-as ;
+
+:: partition-split-control ( a b c origin src dst -- )
+    a b c 3array origin src dst rescale-duration-partition-from :> actual
+    actual a b c 3array origin src dst literal-partition-from =
+        [ "absolute partition mismatch" throw ] unless
+    a 1array origin src dst rescale-duration-partition-from
+    b c 2array origin a + src dst rescale-duration-partition-from append
+    actual = [ "split partition mismatch" throw ] unless
+    a b + c 2array origin src dst rescale-duration-partition-from
+    actual first actual second + actual third 2array =
+        [ "merged adjacent interval mismatch" throw ] unless ;
+
+:: inverse-control ( endpoint src dst -- )
+    endpoint src dst duration-endpoint-preimage :> ( lower upper )
+    128 <iota> [ :> n n src dst rescale-time endpoint = ] filter
+    128 <iota> [ :> n n lower >= n upper < and ] filter =
+        [ "inverse endpoint preimage mismatch" throw ] unless ;
+
+:: run-interval-controls ( -- )
+    5 <iota> [ 1 + :> src
+        4 <iota> [ 1 + :> dst
+            4 <iota> [ :> origin
+                4 <iota> [ :> a
+                    4 <iota> [ :> b
+                        4 <iota> [ :> c
+                            a b c origin src dst partition-split-control
+                        ] each
+                    ] each
+                ] each
+            ] each
+            16 <iota> [ :> q q src dst inverse-control ] each
+        ] each
+    ] each
+    "5120 offset, split and merge partition controls" print
+    "320 exact inverse endpoint preimages" print
+    { 1 2 3 } 9007199254740993 1001 30000 rescale-duration-partition-from
+    { 1 2 3 } 9007199254740993 1001 30000 literal-partition-from =
+        "large absolute origin remains exact" expect
+    [ { 1 } -1 3 2 rescale-duration-partition-from drop f ] [ drop t ] recover
+        "negative origin rejected" expect
+    [ -1 3 2 duration-endpoint-preimage 2drop f ] [ drop t ] recover
+        "negative endpoint rejected" expect ;
+
 run-controls
 run-partition-controls
+run-interval-controls
