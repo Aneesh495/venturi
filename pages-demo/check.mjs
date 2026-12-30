@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { chromium } from "playwright";
+import { calculate } from "./app.mjs";
+const url=process.argv[2],data=JSON.parse(fs.readFileSync(process.argv[3],"utf8"));
+assert.equal(data.cases.length,6);for(const c of data.cases){const r=calculate(BigInt(c.src),BigInt(c.dst),BigInt(c.origin),c.durations.map(BigInt));assert.deepEqual(r.rows.map(x=>String(x[4])),c.target)}
+assert.throws(()=>calculate(0n,2n,0n,[1n]));
+const browser=await chromium.launch({headless:true});try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){const page=await browser.newPage({viewport});const errors=[];page.on("pageerror",e=>errors.push(String(e)));await page.goto(url);await page.getByRole("button",{name:data.cases[0].title,exact:true}).waitFor();
+for(const c of data.cases){await page.getByRole("button",{name:c.title,exact:true}).click();await page.waitForFunction(t=>document.querySelector("#status").textContent.includes(t),c.title);assert.equal(await page.locator("#receipt").textContent(),c.receipt);assert.deepEqual(await page.locator("#rows tr td:last-child").allTextContents(),c.target);assert.equal(await page.locator("#download").isVisible(),true)}
+await page.getByLabel("Source timebase").fill("3");await page.getByLabel("Target timebase").fill("2");await page.getByLabel("Source origin").fill("0");await page.getByLabel("Durations, comma separated").fill("1, 1, 1");await page.getByRole("button",{name:"Calculate exact intervals"}).click();assert.equal(await page.locator("#total").textContent(),"2");assert.equal(await page.locator("#drift").textContent(),"2");assert.equal(await page.locator("#download").isVisible(),false);await page.getByLabel("Source timebase").fill("0");await page.getByRole("button",{name:"Calculate exact intervals"}).click();assert.equal(await page.locator("#total").textContent(),"—");assert.equal(await page.locator("#rows tr").count(),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);assert.deepEqual(errors,[]);await page.close();}}finally{await browser.close()}
+console.log("Six real native receipts and independent custom arithmetic, invalid input, desktop and mobile verified.");
