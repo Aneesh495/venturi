@@ -1,0 +1,79 @@
+name: Venturi native timeline Pages
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  native-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Capture bounded native CLI receipts
+        run: |
+          curl --fail --location --silent --show-error --max-time 120 'https://github.com/factor/factor/releases/download/0.102/factor-linux-x86-64-0.102.tar.gz' -o "$RUNNER_TEMP/factor.tar.gz"
+          echo "567239b0b5fe4222d26bb871ad4c6b6f00f7dc885e149191d4fef7197e280551  $RUNNER_TEMP/factor.tar.gz" | sha256sum -c -
+          tar -xz -f "$RUNNER_TEMP/factor.tar.gz" -C "$RUNNER_TEMP"
+          ln -s "$GITHUB_WORKSPACE/venturi" "$RUNNER_TEMP/factor/work/venturi"
+          mkdir build-demo
+          cp pages-demo/index.html pages-demo/style.css pages-demo/app.mjs build-demo/
+          python3 pages-demo/capture.py "$RUNNER_TEMP/factor/factor" build-demo/capture.json
+      - name: Browser acceptance of actual receipts
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8888 --bind 127.0.0.1 --directory build-demo &
+          node pages-demo/check.mjs http://127.0.0.1:8888/ build-demo/capture.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build-demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-capture
+          path: build-demo/capture.json
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: native-browser
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Deploy native timeline preview
+        id: deployment
+        uses: actions/deploy-pages@v4
+  production-browser:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-capture
+          path: build-demo
+      - name: Verify public deployment against exact captured data
+        run: |
+          for n in $(seq 1 25); do
+            curl -fsS https://aneesh495.github.io/venturi/capture.json -o /tmp/live.json && cmp -s build-demo/capture.json /tmp/live.json && break
+            sleep 5
+          done
+          cmp build-demo/capture.json /tmp/live.json
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+          node pages-demo/check.mjs https://aneesh495.github.io/venturi/ build-demo/capture.json
