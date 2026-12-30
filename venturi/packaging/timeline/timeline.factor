@@ -43,14 +43,23 @@ TUPLE: media-timeline
 ! Feeds a raw sample timestamp into the timeline, returning continuous 64-bit decode time.
 :: advance-timeline ( timeline raw-pts sample-duration -- continuous-pts )
     timeline initial-pts>> [
-        ! Check for 33-bit backwards rollover
-        raw-pts timeline last-raw-pts>> <
-        timeline last-raw-pts>> raw-pts - PTS_HALF_MODULUS > and [
-            timeline timeline rollover-count>> 1 + >>rollover-count drop
+        ! Resolve each sample relative to the latest accepted raw timestamp.
+        ! A late sample from before a wrap belongs to the preceding epoch,
+        ! not the next one; do not move the reference clock backward.
+        raw-pts timeline last-raw-pts>> - :> difference
+        timeline rollover-count>> :> epoch!
+        difference PTS_HALF_MODULUS neg < [
+            epoch 1 + epoch!
         ] when
-
-        ! Compute unwrapped 64-bit timestamp
-        timeline rollover-count>> PTS_MODULUS * raw-pts + :> unwrapped-pts
+        difference PTS_HALF_MODULUS > [
+            epoch 1 - epoch!
+        ] when
+        epoch PTS_MODULUS * raw-pts + :> unwrapped-pts
+        timeline rollover-count>> PTS_MODULUS * timeline last-raw-pts>> + :> latest
+        unwrapped-pts latest >= [
+            timeline epoch >>rollover-count drop
+            timeline raw-pts >>last-raw-pts drop
+        ] when
         timeline initial-pts>> :> init-pts
         unwrapped-pts init-pts - :> delta-from-start
 
@@ -58,7 +67,6 @@ TUPLE: media-timeline
         delta-from-start timeline continuous-time>> max :> monotonic-pts
         monotonic-pts :> pts-to-return
 
-        timeline raw-pts >>last-raw-pts drop
         timeline monotonic-pts sample-duration + >>continuous-time drop
         pts-to-return
     ] [

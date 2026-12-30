@@ -187,7 +187,23 @@ IN: venturi.timestamp-controls
     [ { "3" "2" "0" "1.5" } duration-preview-text drop f ] [ drop t ] recover
         "preview rejects fractional input" expect ;
 
+:: run-rollover-order-controls ( -- )
+    90000 <media-timeline> :> timeline
+    timeline PTS_MODULUS 100 - 10 advance-timeline 0 =
+        "first synthetic timestamp starts at zero" expect
+    timeline 50 10 advance-timeline 150 =
+        "forward wrap advances by 150 ticks" expect
+    timeline PTS_MODULUS 20 - 10 advance-timeline 160 =
+        "late prior-epoch sample does not jump an epoch" expect
+    timeline 60 10 advance-timeline 170 =
+        "next current-epoch sample does not count rollover twice" expect
+    timeline rollover-count>> 1 =
+        "one forward wrap stays one after reordering" expect
+    timeline 80 10 advance-timeline 180 =
+        "normal progression stays monotone after late sample" expect ;
+
 run-controls
+run-rollover-order-controls
 run-partition-controls
 run-interval-controls
 run-receipt-controls
